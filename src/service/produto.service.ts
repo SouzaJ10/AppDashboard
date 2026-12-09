@@ -5,6 +5,26 @@ import type {
   ProdutoInsert,
   ProdutoUpdate,
 } from "@/integrations/supabase/produtos-extra";
+import type {
+  ConsultaProdutosEstoque,
+  PaginaProdutosEstoque,
+  ResumoEstoque,
+} from "@/types/produtos";
+
+function exigirLinha<T>(data: T[] | null, rpc: string): T {
+  const linha = data?.[0];
+  if (!linha) {
+    throw new Error(`Resposta vazia da RPC ${rpc}.`);
+  }
+  return linha;
+}
+
+function exigirNumero(value: number, campo: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`Resposta inválida da RPC: ${campo}.`);
+  }
+  return value;
+}
 
 export async function listarProdutos(
   empresaId: string
@@ -20,6 +40,74 @@ export async function listarProdutos(
   }
 
   return (data ?? []) as ProdutoFull[];
+}
+
+export async function listarProdutosEstoque(
+  consulta: ConsultaProdutosEstoque,
+): Promise<PaginaProdutosEstoque> {
+  const { empresaId, busca, categoria, status, ordemCodigo, page, pageSize } = consulta;
+  const args = {
+    p_empresa_id: empresaId,
+    p_busca: busca,
+    ...(categoria && categoria !== "__all" ? { p_categoria: categoria } : {}),
+    p_status: status,
+    p_ordem_codigo: ordemCodigo,
+    p_page: page,
+    p_page_size: pageSize,
+  };
+
+  const { data, error } = await supabase.rpc("listar_produtos_estoque", args);
+  if (error) throw error;
+
+  const linha = exigirLinha(data, "listar_produtos_estoque");
+  if (!Array.isArray(linha.items)) {
+    throw new Error("Resposta inválida da RPC listar_produtos_estoque: items.");
+  }
+
+  return {
+    items: linha.items as ProdutoFull[],
+    total: exigirNumero(linha.total, "total"),
+    page: exigirNumero(linha.page, "page"),
+    pageSize: exigirNumero(linha.page_size, "page_size"),
+    totalPages: exigirNumero(linha.total_pages, "total_pages"),
+  };
+}
+
+export async function obterResumoEstoque(
+  empresaId: string,
+): Promise<ResumoEstoque> {
+  const { data, error } = await supabase.rpc("resumo_estoque", {
+    p_empresa_id: empresaId,
+  });
+  if (error) throw error;
+
+  const linha = exigirLinha(data, "resumo_estoque");
+  return {
+    totalProdutos: exigirNumero(linha.total_produtos, "total_produtos"),
+    totalUnidades: exigirNumero(linha.total_unidades, "total_unidades"),
+    valorTotalEstoque: exigirNumero(linha.valor_total_estoque, "valor_total_estoque"),
+    skusZerados: exigirNumero(linha.skus_zerados, "skus_zerados"),
+    skusBaixos: exigirNumero(linha.skus_baixos, "skus_baixos"),
+  };
+}
+
+export async function listarCategoriasProdutos(
+  empresaId: string,
+): Promise<string[]> {
+  const { data, error } = await supabase.rpc("listar_categorias_produtos", {
+    p_empresa_id: empresaId,
+  });
+  if (error) throw error;
+  if (!Array.isArray(data)) {
+    throw new Error("Resposta inválida da RPC listar_categorias_produtos.");
+  }
+
+  return data.map((linha) => {
+    if (typeof linha.categoria !== "string") {
+      throw new Error("Resposta inválida da RPC listar_categorias_produtos: categoria.");
+    }
+    return linha.categoria;
+  });
 }
 
 export async function excluirProduto(

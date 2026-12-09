@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { GiroProdutoEstoque } from "@/types/produtos";
 
 export async function listarVendas(empresaId: string) {
   const { data, error } = await supabase
@@ -62,4 +63,36 @@ export async function listarGiroProdutos(
   }
 
   return data ?? [];
+}
+
+export async function listarGiroProdutosEstoque(
+  empresaId: string,
+  produtoIds: string[],
+): Promise<GiroProdutoEstoque[]> {
+  if (produtoIds.length === 0) {
+    return [];
+  }
+
+  const { data, error } = await supabase.rpc("giro_produtos_estoque", {
+    p_empresa_id: empresaId,
+    p_produto_ids: produtoIds,
+  });
+  if (error) throw error;
+  if (!Array.isArray(data)) {
+    throw new Error("Resposta inválida da RPC giro_produtos_estoque.");
+  }
+
+  return data.map((linha) => {
+    if (
+      typeof linha.produto_id !== "string" ||
+      typeof linha.quantidade_vendida !== "number" ||
+      !Number.isFinite(linha.quantidade_vendida)
+    ) {
+      throw new Error("Resposta inválida da RPC giro_produtos_estoque.");
+    }
+    return {
+      produtoId: linha.produto_id,
+      quantidadeVendida: linha.quantidade_vendida,
+    };
+  });
 }

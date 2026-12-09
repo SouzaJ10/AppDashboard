@@ -14,6 +14,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import {
   listarGiroProdutos,
+  listarGiroProdutosEstoque,
   listarVendas,
   registrarVenda,
 } from "@/service/vendas.service";
@@ -272,6 +273,45 @@ describe("vendas.service", () => {
       await expect(
         listarGiroProdutos("empresa-1"),
       ).rejects.toBe(erro);
+    });
+  });
+
+  describe("listarGiroProdutosEstoque", () => {
+    it("envia empresa e IDs e mapeia somente resultados retornados", async () => {
+      rpcMock.mockResolvedValue({
+        data: [
+          { produto_id: "produto-1", quantidade_vendida: 4 },
+          { produto_id: "produto-2", quantidade_vendida: 0 },
+        ],
+        error: null,
+      });
+
+      await expect(
+        listarGiroProdutosEstoque("empresa-1", ["produto-1", "produto-2"]),
+      ).resolves.toEqual([
+        { produtoId: "produto-1", quantidadeVendida: 4 },
+        { produtoId: "produto-2", quantidadeVendida: 0 },
+      ]);
+      expect(rpcMock).toHaveBeenCalledWith("giro_produtos_estoque", {
+        p_empresa_id: "empresa-1",
+        p_produto_ids: ["produto-1", "produto-2"],
+      });
+    });
+
+    it("preserva produtos sem linha de giro como ausência e não chama a RPC com IDs vazios", async () => {
+      rpcMock.mockResolvedValue({ data: [], error: null });
+      await expect(listarGiroProdutosEstoque("empresa-1", ["produto-sem-venda"])).resolves.toEqual([]);
+      expect(rpcMock).toHaveBeenCalledTimes(1);
+
+      rpcMock.mockClear();
+      await expect(listarGiroProdutosEstoque("empresa-1", [])).resolves.toEqual([]);
+      expect(rpcMock).not.toHaveBeenCalled();
+    });
+
+    it("propaga erro da RPC", async () => {
+      const erro = new Error("Falha ao consultar giro");
+      rpcMock.mockResolvedValue({ data: null, error: erro });
+      await expect(listarGiroProdutosEstoque("empresa-1", ["produto-1"])).rejects.toBe(erro);
     });
   });
 });

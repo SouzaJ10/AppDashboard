@@ -105,9 +105,6 @@ describe("useDashboard", () => {
             { id: "movimentacao-a" },
         ]);
 
-        listarProdutosMock.mockResolvedValue([
-            { id: "produto-a" },
-        ]);
 
         listarDespesasMock.mockResolvedValue([
             { id: "despesa-a" },
@@ -136,9 +133,7 @@ describe("useDashboard", () => {
             listarMovimentacoesMock,
         ).toHaveBeenCalledWith("empresa-a");
 
-        expect(listarProdutosMock).toHaveBeenCalledWith(
-            "empresa-a",
-        );
+        expect(listarProdutosMock).not.toHaveBeenCalled();
 
         expect(listarDespesasMock).toHaveBeenCalledWith(
             "empresa-a",
@@ -156,9 +151,6 @@ describe("useDashboard", () => {
             { id: "movimentacao-a" },
         ]);
 
-        expect(result.current.produtos).toEqual([
-            { id: "produto-a" },
-        ]);
 
         expect(result.current.despesas).toEqual([
             { id: "despesa-a" },
@@ -194,7 +186,6 @@ describe("useDashboard", () => {
         expect(result.current.vendas).toEqual([]);
         expect(result.current.compras).toEqual([]);
         expect(result.current.movimentacoes).toEqual([]);
-        expect(result.current.produtos).toEqual([]);
         expect(result.current.despesas).toEqual([]);
     });
 
@@ -221,11 +212,6 @@ describe("useDashboard", () => {
             ],
         );
 
-        listarProdutosMock.mockImplementation(
-            async (empresaId: string) => [
-                { empresaId },
-            ],
-        );
 
         listarDespesasMock.mockImplementation(
             async (empresaId: string) => [
@@ -274,9 +260,7 @@ describe("useDashboard", () => {
             listarMovimentacoesMock,
         ).toHaveBeenCalledWith("empresa-b");
 
-        expect(listarProdutosMock).toHaveBeenCalledWith(
-            "empresa-b",
-        );
+        expect(listarProdutosMock).not.toHaveBeenCalled();
 
         expect(listarDespesasMock).toHaveBeenCalledWith(
             "empresa-b",

@@ -2,12 +2,10 @@ import { useMemo } from "react";
 import { todayISO } from "@/lib/format";
 import type { Tables } from "@/integrations/supabase/database.types";
 import type { Despesa } from "@/integrations/supabase/despesas-extra";
-import type { ProdutoFull } from "@/integrations/supabase/produtos-extra";
 
 type Props = {
     vendas: Venda[];
     compras: Compra[];
-    produtos: ProdutoFull[];
     despesas: Despesa[];
     movimentacoes: Movimentacao[];
 };
@@ -36,7 +34,6 @@ const monthLabel = (d: string | Date) => {
 export function useDashboardMetrics({
     vendas,
     compras,
-    produtos,
     despesas,
     movimentacoes,
 }: Props) {
@@ -264,66 +261,6 @@ export function useDashboardMetrics({
                 faturamento
                 : 0;
 
-        // ========================================
-        // ESTOQUE
-        // ========================================
-
-        const estoqueTotal =
-            produtos.reduce(
-                (s, p) =>
-                    s +
-                    Number(
-                        p.estoque_atual ?? 0
-                    ),
-                0
-            );
-
-        const totalProdutos =
-            produtos.length;
-
-        const zerados =
-            produtos.filter(
-                (p) =>
-                    Number(
-                        p.estoque_atual ?? 0
-                    ) <= 0
-            ).length;
-
-        const baixo =
-            produtos.filter((p) => {
-                const estoque =
-                    Number(
-                        p.estoque_atual ??
-                        0
-                    );
-
-                const minimo =
-                    Number(
-                        p.estoque_minimo ??
-                        0
-                    );
-
-                return (
-                    estoque > 0 &&
-                    estoque <= minimo
-                );
-            }).length;
-
-        const valorEstoque =
-            produtos.reduce(
-                (s, p) =>
-                    s +
-                    Number(
-                        p.estoque_atual ??
-                        0
-                    ) *
-                    Number(
-                        p.custo_compra ??
-                        0
-                    ),
-                0
-            );
-
         return {
             // Vendas
             faturamento,
@@ -358,17 +295,10 @@ export function useDashboardMetrics({
                 contasVencidas.length,
             valorVencido,
 
-            // Estoque
-            estoqueTotal,
-            totalProdutos,
-            zerados,
-            baixo,
-            valorEstoque,
         };
     }, [
         vendas,
         compras,
-        produtos,
         despesas,
         movimentacoes,
     ]);

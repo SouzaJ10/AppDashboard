@@ -15,10 +15,13 @@ import {
 
 import { brl, num, pct, periodoMesCalendario, todayISO } from "@/lib/format";
 import { Link } from "@tanstack/react-router";
+import type { ResumoEstoque } from "@/types/produtos";
 
 type Props = {
   k: any;
   totalVendas: number;
+  estoque?: ResumoEstoque;
+  estoqueCarregando?: boolean;
 };
 
 function MiniStat({
@@ -63,10 +66,15 @@ function MiniStat({
 export function DashboardKPIs({
   k,
   totalVendas,
+  estoque,
+  estoqueCarregando = false,
 }: Props) {
   const lucroPositivo = k.lucroLiquido >= 0;
   const saldoPositivo = k.saldoCaixa >= 0;
   const periodoComprasMes = periodoMesCalendario(todayISO());
+  const estoqueIndisponivel = estoqueCarregando ? "Carregando..." : "Indisponível";
+  const baixo = estoque?.skusBaixos;
+  const zerados = estoque?.skusZerados;
 
   return (
     <div className="space-y-8">
@@ -269,8 +277,8 @@ export function DashboardKPIs({
 
           <MiniStat
             label="Valor em estoque"
-            value={brl(k.valorEstoque)}
-            hint="Custo × quantidade"
+            value={estoque ? brl(estoque.valorTotalEstoque) : "—"}
+            hint={estoque ? "Custo × quantidade" : estoqueIndisponivel}
             icon={Boxes}
           />
         </div>
@@ -357,7 +365,7 @@ export function DashboardKPIs({
               </p>
 
               <p className="text-lg font-semibold">
-                {num(k.totalProdutos)}
+                {estoque ? num(estoque.totalProdutos) : "—"}
               </p>
             </div>
           </div>
@@ -381,12 +389,16 @@ export function DashboardKPIs({
             <div
               className={[
                 "grid h-9 w-9 place-items-center rounded-lg",
-                k.baixo > 0
-                  ? "bg-amber-500/15"
-                  : "bg-emerald-500/15",
+                baixo === undefined
+                  ? "bg-muted"
+                  : baixo > 0
+                    ? "bg-amber-500/15"
+                    : "bg-emerald-500/15",
               ].join(" ")}
             >
-              {k.baixo > 0 ? (
+              {baixo === undefined ? (
+                <AlertTriangle className="h-5 w-5 text-muted-foreground" />
+              ) : baixo > 0 ? (
                 <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
               ) : (
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
@@ -399,14 +411,22 @@ export function DashboardKPIs({
               </p>
 
               <p className="text-sm text-muted-foreground">
-                {k.baixo > 0
-                  ? `${num(k.baixo)} produto(s) precisam de atenção`
-                  : "Nenhum produto com estoque baixo"}
+                {baixo === undefined
+                  ? estoqueIndisponivel
+                  : baixo > 0
+                    ? `${num(baixo)} produto(s) precisam de atenção`
+                    : "Nenhum produto com estoque baixo"}
               </p>
+              {baixo !== undefined && (
+                <Link to="/estoque" search={{ status: "baixo" }}
+                  className="mt-2 inline-flex rounded-sm text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  Ver produtos com estoque baixo
+                </Link>
+              )}
             </div>
 
             <span className="text-lg font-semibold">
-              {num(k.baixo)}
+              {baixo === undefined ? "—" : num(baixo)}
             </span>
           </div>
 
@@ -458,12 +478,16 @@ export function DashboardKPIs({
             <div
               className={[
                 "grid h-9 w-9 place-items-center rounded-lg",
-                k.zerados > 0
-                  ? "bg-destructive/15"
-                  : "bg-emerald-500/15",
+                zerados === undefined
+                  ? "bg-muted"
+                  : zerados > 0
+                    ? "bg-destructive/15"
+                    : "bg-emerald-500/15",
               ].join(" ")}
             >
-              {k.zerados > 0 ? (
+              {zerados === undefined ? (
+                <XCircle className="h-5 w-5 text-muted-foreground" />
+              ) : zerados > 0 ? (
                 <XCircle className="h-5 w-5 text-destructive" />
               ) : (
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
@@ -476,14 +500,22 @@ export function DashboardKPIs({
               </p>
 
               <p className="text-sm text-muted-foreground">
-                {k.zerados > 0
-                  ? `${num(k.zerados)} produto(s) indisponível(is)`
-                  : "Nenhum produto sem estoque"}
+                {zerados === undefined
+                  ? estoqueIndisponivel
+                  : zerados > 0
+                    ? `${num(zerados)} produto(s) indisponível(is)`
+                    : "Nenhum produto sem estoque"}
               </p>
+              {zerados !== undefined && (
+                <Link to="/estoque" search={{ status: "zerado" }}
+                  className="mt-2 inline-flex rounded-sm text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  Ver produtos sem estoque
+                </Link>
+              )}
             </div>
 
             <span className="text-lg font-semibold">
-              {num(k.zerados)}
+              {zerados === undefined ? "—" : num(zerados)}
             </span>
           </div>
         </div>

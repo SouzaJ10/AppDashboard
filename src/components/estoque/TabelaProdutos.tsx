@@ -15,40 +15,22 @@ import {
 
 import { ProdutoDialog } from "@/components/produtos/ProdutoDialog";
 import { brl, num } from "@/lib/format";
+import { classificarEstoque } from "@/lib/classificar-estoque";
 
 import type { ProdutoFull } from "@/integrations/supabase/produtos-extra";
 
 type TabelaProdutosProps = {
   produtos: ProdutoFull[];
   giroMap: Map<string, number>;
+  giroStatus: "loading" | "error" | "success";
   onDetalhes: (produto: ProdutoFull) => void;
   onExcluir: (produto: ProdutoFull) => void;
 };
 
-export function classificarEstoque(estoque: number, minimo: number) {
-  if (estoque <= 0) {
-    return {
-      label: "Zerado",
-      tone: "destructive" as const,
-    };
-  }
-
-  if (estoque <= minimo) {
-    return {
-      label: "Crítico",
-      tone: "warning" as const,
-    };
-  }
-
-  return {
-    label: "OK",
-    tone: "success" as const,
-  };
-}
-
 export function TabelaProdutos({
   produtos,
   giroMap,
+  giroStatus,
   onDetalhes,
   onExcluir,
 }: TabelaProdutosProps) {
@@ -71,7 +53,7 @@ export function TabelaProdutos({
         </TableHeader>
 
         <TableBody>
-          {produtos.slice(0, 300).map((produto) => {
+          {produtos.map((produto) => {
             const estoque = Number(
               produto.estoque_atual ?? 0
             );
@@ -81,7 +63,9 @@ export function TabelaProdutos({
             );
 
             const giro =
-              giroMap.get(produto.id) ?? 0;
+              giroStatus === "success"
+                ? (giroMap.get(produto.id) ?? 0)
+                : null;
 
             const status = classificarEstoque(
               estoque,
@@ -142,7 +126,19 @@ export function TabelaProdutos({
                 </TableCell>
 
                 <TableCell className="text-right">
-                  {num(giro)}
+                  {giro === null ? (
+                    <span
+                      aria-label={
+                        giroStatus === "loading"
+                          ? "Carregando giro"
+                          : "Giro indisponível"
+                      }
+                    >
+                      —
+                    </span>
+                  ) : (
+                    num(giro)
+                  )}
                 </TableCell>
 
                 <TableCell>
@@ -232,11 +228,6 @@ export function TabelaProdutos({
         </TableBody>
       </Table>
 
-      {produtos.length > 300 && (
-        <div className="mt-2 text-xs text-muted-foreground">
-          Mostrando 300 de {produtos.length}.
-        </div>
-      )}
     </div>
   );
 }

@@ -52,6 +52,10 @@ export function EstoqueFiltros({
                         Todas categorias
                     </SelectItem>
 
+                    {categoria !== "__all" && !categorias.includes(categoria) && (
+                        <SelectItem value={categoria}>{categoria}</SelectItem>
+                    )}
+
                     {categorias.map((item) => (
                         <SelectItem key={item} value={item}>
                             {item}

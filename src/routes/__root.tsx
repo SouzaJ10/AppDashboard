@@ -8,12 +8,13 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { authLifecycleFor, AuthLifecycleProvider } from "@/contexts/AuthLifecycleContext";
 
 function NotFoundComponent() {
   return (
@@ -109,20 +110,80 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const invalidateRoute = useCallback(() => router.invalidate(), [router]);
+  return (
+    <RootAuthBoundary queryClient={queryClient} invalidateRoute={invalidateRoute}>
+      <Outlet />
+      <Toaster richColors position="top-right" />
+    </RootAuthBoundary>
+  );
+}
+
+/** Mantém o listener único na raiz, sem condicionar a renderização das rotas públicas. */
+export function RootAuthBoundary({ queryClient, invalidateRoute, children }: {
+  queryClient: QueryClient;
+  invalidateRoute: () => void | Promise<unknown>;
+  children: ReactNode;
+}) {
+  const controller = authLifecycleFor(queryClient);
 
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+    let disposed = false;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    let needsRouteReconciliation = false;
+    let legacyQueryUserId: string | null = null;
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const before = controller.getSnapshot();
+      const previousSequence = controller.getEventSequence();
+      controller.handleEvent(event, session?.user.id ?? null);
+      const sequence = controller.getEventSequence();
+      if (sequence === previousSequence) return;
+      const after = controller.getSnapshot();
+      if (after.generation !== before.generation) {
+        needsRouteReconciliation = true;
+        if (legacyQueryUserId !== after.provisionalUserId) legacyQueryUserId = null;
+      }
+      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        needsRouteReconciliation = true;
+        legacyQueryUserId = after.provisionalUserId;
+      } else if (event === "SIGNED_OUT") {
+        needsRouteReconciliation = true;
+        legacyQueryUserId = null;
+      }
+      timers.forEach(clearTimeout);
+      timers.clear();
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        if (disposed || sequence !== controller.getEventSequence()) return;
+        // Fora do callback do Auth: getUser e loaders podem usar o mesmo lock do SDK.
+        const reconcile = (confirmedUser: { id: string } | null, failed: boolean) => {
+          if (disposed || sequence !== controller.getEventSequence()) return;
+          const state = controller.getSnapshot();
+          const refreshRoute = needsRouteReconciliation || state.generation !== after.generation ||
+            (state.phase === "error" && after.userId !== null);
+          const refreshQueries = !failed && state.phase === "confirmed" &&
+            confirmedUser?.id === state.userId && legacyQueryUserId === state.userId;
+          needsRouteReconciliation = false;
+          legacyQueryUserId = null;
+          if (refreshRoute) void invalidateRoute();
+          if (refreshQueries) void queryClient.invalidateQueries();
+        };
+        void controller.confirmIdentity().then((confirmedUser) => {
+          reconcile(confirmedUser, false);
+        }).catch(() => {
+          reconcile(null, true);
+        });
+      }, 0);
+      timers.add(timer);
     });
-    return () => { sub.subscription.unsubscribe(); };
-  }, [router, queryClient]);
+    return () => { disposed = true; timers.forEach(clearTimeout); sub.subscription.unsubscribe(); };
+  }, [invalidateRoute, queryClient, controller]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
-      <Toaster richColors position="top-right" />
+      <AuthLifecycleProvider controller={controller}>
+        {children}
+      </AuthLifecycleProvider>
     </QueryClientProvider>
   );
 }

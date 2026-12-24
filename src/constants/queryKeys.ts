@@ -1,9 +1,54 @@
 import type { ConsultaProdutosEstoque } from "@/types/produtos";
+import type {
+  ConsultaHistoricoVendas,
+  ConsultaResumoComercialVendas,
+  ConsultaVendasBase,
+} from "@/types/vendas";
 
 type FiltrosConsultaEstoque = Omit<
   ConsultaProdutosEstoque,
   "empresaId"
 >;
+
+type FiltrosVendas = Omit<ConsultaVendasBase, "empresaId">;
+type FiltrosHistoricoVendas = Omit<ConsultaHistoricoVendas, "empresaId">;
+type FiltrosResumoComercialVendas = Omit<ConsultaResumoComercialVendas, "empresaId">;
+
+export type ConsultaEfetivaVendas = Required<FiltrosVendas>;
+export type ConsultaEfetivaHistoricoVendas = Required<FiltrosHistoricoVendas>;
+export type ConsultaEfetivaResumoComercialVendas = Required<FiltrosResumoComercialVendas>;
+
+/** Os mesmos parâmetros efetivos devem compor a chave e a chamada ao service. */
+export function consultaEfetivaVendas(consulta: FiltrosVendas): ConsultaEfetivaVendas {
+  return {
+    busca: consulta.busca === undefined ? "" : consulta.busca,
+    clienteModo: consulta.clienteModo === undefined ? "todos" : consulta.clienteModo,
+    clienteChave: consulta.clienteChave === undefined ? null : consulta.clienteChave,
+    dataInicial: consulta.dataInicial === undefined ? null : consulta.dataInicial,
+    dataFinal: consulta.dataFinal === undefined ? null : consulta.dataFinal,
+  };
+}
+
+export function consultaEfetivaHistoricoVendas(
+  consulta: FiltrosHistoricoVendas,
+): ConsultaEfetivaHistoricoVendas {
+  return {
+    ...consultaEfetivaVendas(consulta),
+    page: consulta.page === undefined ? 1 : consulta.page,
+    pageSize: consulta.pageSize === undefined ? 50 : consulta.pageSize,
+  };
+}
+
+export function consultaEfetivaResumoComercialVendas(
+  consulta: FiltrosResumoComercialVendas,
+): ConsultaEfetivaResumoComercialVendas {
+  return {
+    ...consultaEfetivaVendas(consulta),
+    comparar: consulta.comparar === undefined ? false : consulta.comparar,
+    anteriorDataInicial: consulta.anteriorDataInicial === undefined ? null : consulta.anteriorDataInicial,
+    anteriorDataFinal: consulta.anteriorDataFinal === undefined ? null : consulta.anteriorDataFinal,
+  };
+}
 
 export function normalizarCategoriaEstoque(
   categoria: string | null,
@@ -38,6 +83,29 @@ export const queryKeys = {
         "giro-produtos-estoque",
         normalizarIdsGiroEstoque(produtoIds),
       ] as const,
+
+    consultas: {
+      historico: (
+        empresaId: string | null,
+        userId: string | null,
+        consulta: ConsultaEfetivaHistoricoVendas,
+      ) => ["vendas", empresaId, "consultas", userId, "historico", consulta] as const,
+
+      resumo: (
+        empresaId: string | null,
+        userId: string | null,
+        consulta: ConsultaEfetivaResumoComercialVendas,
+      ) => ["vendas", empresaId, "consultas", userId, "resumo", consulta] as const,
+
+      rankings: (
+        empresaId: string | null,
+        userId: string | null,
+        consulta: ConsultaEfetivaVendas,
+      ) => ["vendas", empresaId, "consultas", userId, "rankings", consulta] as const,
+
+      clientes: (empresaId: string | null, userId: string | null) =>
+        ["vendas", empresaId, "consultas", userId, "clientes"] as const,
+    },
   },
 
   produtos: {

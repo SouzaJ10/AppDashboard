@@ -69,6 +69,40 @@ const grupo = {
   lucro: -1.25,
 };
 
+const chamadasComSinal = [
+  {
+    nome: "histórico",
+    rpc: "listar_vendas_historico",
+    chamar: (signal?: AbortSignal) => listarHistoricoVendas({ empresaId }, signal),
+    data: [pagina],
+    esperado: { items: [venda], total: 1, page: 1, pageSize: 50, totalPages: 1 },
+  },
+  {
+    nome: "resumo",
+    rpc: "resumo_comercial_vendas",
+    chamar: (signal?: AbortSignal) => obterResumoComercialVendas({ empresaId }, signal),
+    data: [semComparacao],
+    esperado: {
+      atual: { vendas: 1, faturamento: 13.875, lucro: -1.25, quantidade: 1.5 },
+      temAnterior: false, anterior: null,
+    },
+  },
+  {
+    nome: "rankings",
+    rpc: "rankings_vendas",
+    chamar: (signal?: AbortSignal) => obterRankingsVendas({ empresaId }, signal),
+    data: [{ mais_vendidos: [grupo], mais_lucrativos: [], menos_rentaveis: [] }],
+    esperado: { maisVendidos: [grupo], maisLucrativos: [], menosRentaveis: [] },
+  },
+  {
+    nome: "clientes",
+    rpc: "listar_clientes_vendas",
+    chamar: (signal?: AbortSignal) => listarClientesVendas(empresaId, signal),
+    data: [{ items: [], total: 0 }],
+    esperado: { items: [], total: 0 },
+  },
+];
+
 function resposta(data: unknown, error: unknown = null) {
   rpcMock.mockResolvedValueOnce({ data, error });
 }
@@ -76,6 +110,46 @@ function resposta(data: unknown, error: unknown = null) {
 beforeEach(() => vi.resetAllMocks());
 
 describe("vendas-consultas.service", () => {
+  it.each(chamadasComSinal)("mantém a chamada de $nome sem sinal", async ({ rpc, chamar, data, esperado }) => {
+    resposta(data);
+    await expect(chamar()).resolves.toEqual(esperado);
+    expect(rpcMock).toHaveBeenCalledWith(rpc, expect.objectContaining({ p_empresa_id: empresaId }));
+  });
+
+  it.each(chamadasComSinal)("encaminha o sinal de $nome ao builder", async ({ rpc, chamar, data, esperado }) => {
+    const controller = new AbortController();
+    const abortSignal = vi.fn().mockResolvedValue({ data, error: null });
+    rpcMock.mockReturnValueOnce({ abortSignal });
+
+    await expect(chamar(controller.signal)).resolves.toEqual(esperado);
+    expect(rpcMock).toHaveBeenCalledWith(rpc, expect.objectContaining({ p_empresa_id: empresaId }));
+    expect(abortSignal).toHaveBeenCalledExactlyOnceWith(controller.signal);
+  });
+
+  it.each(chamadasComSinal)("propaga cancelamento de $nome sem fabricar dados", async ({ chamar }) => {
+    const controller = new AbortController();
+    const erro = { name: "AbortError", message: "Requisição cancelada" };
+    const abortSignal = vi.fn((signal: AbortSignal) => new Promise((resolve) => {
+      signal.addEventListener("abort", () => resolve({ data: null, error: erro }), { once: true });
+    }));
+    rpcMock.mockReturnValueOnce({ abortSignal });
+
+    const pendente = chamar(controller.signal);
+    controller.abort();
+    await expect(pendente).rejects.toBe(erro);
+    expect(abortSignal).toHaveBeenCalledExactlyOnceWith(controller.signal);
+  });
+
+  it.each(chamadasComSinal)("preserva erro original de $nome com sinal", async ({ chamar }) => {
+    const controller = new AbortController();
+    const erro = { code: "42501", message: "Acesso negado." };
+    const abortSignal = vi.fn().mockResolvedValue({ data: null, error: erro });
+    rpcMock.mockReturnValueOnce({ abortSignal });
+
+    await expect(chamar(controller.signal)).rejects.toBe(erro);
+    expect(abortSignal).toHaveBeenCalledExactlyOnceWith(controller.signal);
+  });
+
   it("envia empresa e filtros literais às três RPCs filtradas", async () => {
     resposta([pagina]);
     resposta([semComparacao]);

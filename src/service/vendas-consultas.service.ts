@@ -141,13 +141,14 @@ function rankingLimitado(value: unknown, campo: string, limite: number): GrupoRa
 }
 
 /** A página devolvida pode ser menor que a solicitada quando a RPC a ajusta. */
-export async function listarHistoricoVendas(consulta: ConsultaHistoricoVendas): Promise<PaginaHistoricoVendas> {
+export async function listarHistoricoVendas(consulta: ConsultaHistoricoVendas, signal?: AbortSignal): Promise<PaginaHistoricoVendas> {
   const args = {
     ...argumentosComuns(consulta),
     ...(consulta.page !== undefined && { p_page: consulta.page }),
     ...(consulta.pageSize !== undefined && { p_page_size: consulta.pageSize }),
   };
-  const { data, error } = await supabase.rpc("listar_vendas_historico", args);
+  const requisicao = supabase.rpc("listar_vendas_historico", args);
+  const { data, error } = await (signal ? requisicao.abortSignal(signal) : requisicao);
   if (error) throw error;
 
   const linha = linhaUnica(data, "listar_vendas_historico");
@@ -173,14 +174,15 @@ export async function listarHistoricoVendas(consulta: ConsultaHistoricoVendas): 
   return { items, total, page, pageSize, totalPages };
 }
 
-export async function obterResumoComercialVendas(consulta: ConsultaResumoComercialVendas): Promise<ResumoComercialVendas> {
+export async function obterResumoComercialVendas(consulta: ConsultaResumoComercialVendas, signal?: AbortSignal): Promise<ResumoComercialVendas> {
   const args = {
     ...argumentosComuns(consulta),
     ...(consulta.comparar !== undefined && { p_comparar: consulta.comparar }),
     ...(consulta.anteriorDataInicial !== undefined && { p_anterior_data_inicial: consulta.anteriorDataInicial }),
     ...(consulta.anteriorDataFinal !== undefined && { p_anterior_data_final: consulta.anteriorDataFinal }),
   };
-  const { data, error } = await supabase.rpc("resumo_comercial_vendas", args);
+  const requisicao = supabase.rpc("resumo_comercial_vendas", args);
+  const { data, error } = await (signal ? requisicao.abortSignal(signal) : requisicao);
   if (error) throw error;
 
   const linha = linhaUnica(data, "resumo_comercial_vendas");
@@ -200,8 +202,9 @@ export async function obterResumoComercialVendas(consulta: ConsultaResumoComerci
   return { atual, temAnterior: true, anterior: totais(linha, "anterior") };
 }
 
-export async function obterRankingsVendas(consulta: ConsultaVendasBase): Promise<RankingsVendas> {
-  const { data, error } = await supabase.rpc("rankings_vendas", argumentosComuns(consulta));
+export async function obterRankingsVendas(consulta: ConsultaVendasBase, signal?: AbortSignal): Promise<RankingsVendas> {
+  const requisicao = supabase.rpc("rankings_vendas", argumentosComuns(consulta));
+  const { data, error } = await (signal ? requisicao.abortSignal(signal) : requisicao);
   if (error) throw error;
 
   const linha = linhaUnica(data, "rankings_vendas");
@@ -212,10 +215,11 @@ export async function obterRankingsVendas(consulta: ConsultaVendasBase): Promise
   };
 }
 
-export async function listarClientesVendas(empresaId: string): Promise<ListaClientesVendas> {
-  const { data, error } = await supabase.rpc("listar_clientes_vendas", {
+export async function listarClientesVendas(empresaId: string, signal?: AbortSignal): Promise<ListaClientesVendas> {
+  const requisicao = supabase.rpc("listar_clientes_vendas", {
     p_empresa_id: empresaObrigatoria(empresaId),
   });
+  const { data, error } = await (signal ? requisicao.abortSignal(signal) : requisicao);
   if (error) throw error;
 
   const linha = linhaUnica(data, "listar_clientes_vendas");

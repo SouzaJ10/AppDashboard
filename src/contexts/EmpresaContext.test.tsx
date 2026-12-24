@@ -9,6 +9,7 @@ import {
     waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { User } from "@supabase/supabase-js";
 
 const { listarEmpresasDoUsuarioMock } = vi.hoisted(() => ({
     listarEmpresasDoUsuarioMock: vi.fn(),
@@ -22,6 +23,7 @@ import {
     EmpresaProvider,
     useEmpresa,
 } from "@/contexts/EmpresaContext";
+import { AuthLifecycleController, AuthLifecycleProvider } from "@/contexts/AuthLifecycleContext";
 
 const empresaAdmin = {
     empresaId: "empresa-a",
@@ -102,7 +104,7 @@ function ConsumidorEmpresa() {
     );
 }
 
-function renderEmpresaProvider(
+async function renderEmpresaProvider(
     userId = "usuario-1",
 ) {
     const queryClient = new QueryClient({
@@ -113,11 +115,17 @@ function renderEmpresaProvider(
         },
     });
 
+    const auth = new AuthLifecycleController(queryClient, async () => ({
+        data: { user: { id: userId } as User }, error: null,
+    }));
+    await auth.confirmIdentity();
     return render(
         <QueryClientProvider client={queryClient}>
-            <EmpresaProvider userId={userId}>
-                <ConsumidorEmpresa />
-            </EmpresaProvider>
+            <AuthLifecycleProvider controller={auth}>
+                <EmpresaProvider userId={userId}>
+                    <ConsumidorEmpresa />
+                </EmpresaProvider>
+            </AuthLifecycleProvider>
         </QueryClientProvider>,
     );
 }
@@ -133,7 +141,7 @@ describe("EmpresaContext", () => {
             empresaAdmin,
         ]);
 
-        renderEmpresaProvider();
+        await renderEmpresaProvider();
 
         await waitFor(() => {
             expect(
@@ -166,7 +174,7 @@ describe("EmpresaContext", () => {
             empresaUser,
         ]);
 
-        renderEmpresaProvider();
+        await renderEmpresaProvider();
 
         await waitFor(() => {
             expect(
@@ -204,7 +212,7 @@ describe("EmpresaContext", () => {
             empresaUser,
         ]);
 
-        renderEmpresaProvider();
+        await renderEmpresaProvider();
 
         await waitFor(() => {
             expect(
@@ -236,7 +244,7 @@ describe("EmpresaContext", () => {
             empresaUser,
         ]);
 
-        renderEmpresaProvider();
+        await renderEmpresaProvider();
 
         await waitFor(() => {
             expect(
@@ -263,7 +271,7 @@ describe("EmpresaContext", () => {
             empresaUser,
         ]);
 
-        renderEmpresaProvider();
+        await renderEmpresaProvider();
 
         await waitFor(() => {
             expect(
@@ -309,7 +317,7 @@ describe("EmpresaContext", () => {
             empresaUser,
         ]);
 
-        renderEmpresaProvider();
+        await renderEmpresaProvider();
 
         await waitFor(() => {
             expect(
@@ -342,7 +350,7 @@ describe("EmpresaContext", () => {
             empresaUser,
         ]);
 
-        renderEmpresaProvider();
+        await renderEmpresaProvider();
 
         await waitFor(() => {
             expect(

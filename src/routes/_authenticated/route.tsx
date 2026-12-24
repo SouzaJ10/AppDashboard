@@ -4,25 +4,33 @@ import {
   redirect,
 } from "@tanstack/react-router";
 
-import { supabase } from "@/integrations/supabase/client";
 import { EmpresaProvider } from "@/contexts/EmpresaContext";
+import { authLifecycleFor, useAuthLifecycle } from "@/contexts/AuthLifecycleContext";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
 
-  beforeLoad: async () => {
-    const { data, error } =
-      await supabase.auth.getUser();
-
-    if (error || !data.user) {
+  beforeLoad: async ({ context }) => {
+    const lifecycle = authLifecycleFor(context.queryClient);
+    while (true) {
+      if (lifecycle.getSnapshot().phase === "error") {
+        throw redirect({ to: "/auth" });
+      }
+      try {
+        await lifecycle.confirmIdentity();
+      } catch {
+        // Uma confirmação antiga pode falhar quando uma sessão nova já começou.
+      }
+      const state = lifecycle.getSnapshot();
+      const user = lifecycle.getConfirmedUser();
+      if (state.phase === "confirmed" && user?.id === state.userId) {
+        return { user };
+      }
+      if (state.phase !== "signedOut" && state.phase !== "error") continue;
       throw redirect({
         to: "/auth",
       });
     }
-
-    return {
-      user: data.user,
-    };
   },
 
   component: AuthenticatedLayout,
@@ -30,9 +38,14 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const { user } = Route.useRouteContext();
+  const lifecycle = useAuthLifecycle();
+
+  if (lifecycle.hardBlocked || lifecycle.userId !== user.id) {
+    return <div role="status" className="p-6">Confirmando acesso...</div>;
+  }
 
   return (
-    <EmpresaProvider userId={user.id}>
+    <EmpresaProvider key={`${user.id}:${lifecycle.generation}`} userId={user.id}>
       <Outlet />
     </EmpresaProvider>
   );
